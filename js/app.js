@@ -695,9 +695,10 @@ function line(key, sem, dur) {
   AI.lastAt = S.t;
   if (sem) setFace(sem, dur || 6);
   think();
-  AI.ask(`[互动] 对方${desc}。`, aiState())
+  // not remembered in the chat history: AI.noteTouch keeps it for the next prompts instead (see ai.js)
+  AI.ask(`[互动] 对方${desc}。`, aiState(), { remember: false })
     // with a voice, the words wait (still "…") until the audio is ready, so both come together
-    .then(async o => { if (id !== AI.seq) return; await Voice.prepare(o.reply, { ja: o.ja }, 6000); if (id === AI.seq) applyAI(o, sem, dur, false); })
+    .then(async o => { AI.noteTouch(desc, o.reply); if (id !== AI.seq) return; await Voice.prepare(o.reply, { ja: o.ja }, 6000); if (id === AI.seq) applyAI(o, sem, dur, false); })
     .catch(e => { if (id !== AI.seq) return; say(pickLine(LINES[key]), sem, dur); aiFailed(e); });
 }
 // in recording mode every reaction says the first line of its list, so takes match the storyboard

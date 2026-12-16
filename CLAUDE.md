@@ -119,6 +119,7 @@ WebGL2 画出来；表情来自 `chc/` 里的表情差分，加载时自动对�
 - **加待机小动作**：`ANIMS`（时间轴函数，`u` 是动作内的秒数，用 `env()` 做淡入淡出），`idleAnim` 随机挑；录制模式的数字键映射在 `REC_ACTS`。
 - **调头发 / 尾巴手感**：发束的 `k`（刚度）、`r` / `f`（影响范围）；摆动和风在 `simulate` 的「hair pendulums」段；尾巴节奏在「tail」段。改了 `poly` / `torso` 一定要在两个姿势下都打开网格拖一拖。
 - **加一个姿势**：在 `POSES` 加一项（立绘、差分套、`M`、全部部位坐标），`M` 用 `tools/align.html` 求；面板按钮会自动出现。工作量主要在描 `strands[].poly` 和 `zones`。
+- **AI 的语气分寸**：「她老是哈气」时，人设文本没有问题，原因在用法：触摸反应以前每次都记进 `AI.history`，几次抗议之后，连聊天也越来越扎人。现在 `line()` 用 `remember: false`，触摸和她的回答记在 `AI.recent`（最近 6 条，3 分钟内的写进提示词，「别重复这些说法」）；`systemPrompt` 在人设后面加了一段「演绎分寸」：嘴硬心软、不哈气、轻柔 / 粗暴触碰各怎么回应、别反复同一种抗议、按好感 / 不满调语气；`ja` 不加「シャー」之类的拟声。人设本身（`DEFAULT_PERSONA`）没动。
 - **AI**：提示词在 `AI.systemPrompt`，模型必须只回一个 JSON：`{reply, emotion, action, affection}`（要日语语音时再加 `ja`）；`AI.parse` 容错（找不到 JSON 就把整段当台词）。可选表情 `AI_EMOTIONS`、动作 `AI_ACTIONS`（落到 `doAction`）。新增服务商在 `AI_PRESETS`。桌面版请求从主进程发（`ai:request`），所以没有 CORS 问题。
 - **桌宠窗口**：窗口尺寸、层级、缩放、拖动都在 `electron/main.js`；页面一侧在 `ui.js` 的 `initPet`。页面不能直接碰 Node，新能力要同时加 IPC（main.js）和 `petAPI`（preload.js）。
 

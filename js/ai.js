@@ -98,7 +98,12 @@ const AI_EMOTIONS = ['neutral', 'smile', 'happy', 'gentle', 'surprised', 'shock'
 const AI_ACTIONS = { none: '无', hop: '开心地跳一下', swish: '甩尾巴', twitch: '抖耳朵', blush: '脸红', hearts: '冒出爱心', sweat: '慌张流汗', anger: '生气（冒青筋）', notes: '哼歌（冒音符）', sleep: '打瞌睡' };
 
 const AI = {
-  history: [],            // [{role:'user'|'assistant', content}]
+  history: [],            // [{role:'user'|'assistant', content}]: the chat only
+  // touch reactions of the last minutes and what she answered. Kept out of the history: there a run of
+  // protests made every later reply, chat included, more and more prickly. The prompt lists them instead,
+  // so she knows what just happened and does not say the same thing again.
+  recent: [],
+  noteTouch(desc, reply) { this.recent.push({ desc, reply, t: Date.now() }); this.recent = this.recent.slice(-6); },
   busy: false, lastAt: 0, seq: 0,
   ready() { const s = Store.data; return !!(s.model && s.baseUrl && (s.apiKey || /localhost|127\.0\.0\.1/.test(s.baseUrl))); },
 
@@ -107,8 +112,18 @@ const AI = {
     const act = Object.entries(AI_ACTIONS).map(([k, v]) => `${k}(${v})`).join('、');
     // a Japanese voice needs the reply in Japanese too; asking for it here saves a second request
     const ja = typeof Voice !== 'undefined' && Voice.wantsJa();
+    const recent = this.recent.filter(r => Date.now() - r.t < 180000);
     return `你在扮演桌面宠物角色「${s.name}」。以下是角色设定：
 ${s.persona}
+
+# 演绎分寸
+- 傲娇是「嘴硬心软」：她深爱对方，嘴上的抗议大多是害羞和逞强，不是真的生气。语气端庄、有点别扭，底色是温柔和亲近。
+- 不要哈气、嘶声、低吼，不要用「嘶——」「哈——！」「呲牙」这类凶巴巴的表达；（炸毛）这样的描写偶尔用一次就够，留给真的被粗暴对待或吃醋的时候。
+- 轻柔的触碰（摸头、碰耳朵、挠下巴或脖子、牵手、碰手）：脸红、小声嘟囔、嘴硬，但要看得出她其实很受用；好感越高越坦率、越黏人。
+- 粗暴的举动（用力拽耳朵或尾巴、扯裙子、推她、拎起来）：认真又有礼貌地说教，或者委屈地抗议，不骂人，很快就消气。
+- 不要反复用同一种抗议（比如每次都说「不要把我当小孩子」）。每次换个角度：害羞、关心对方、转移话题、小小地撒娇、前辈式的叮嘱都可以。
+- 聊天时先认真回应对方说的内容，像可靠的前辈那样关心、出主意，傲娇只是点缀。
+- 好感高时更温柔坦率；只有不满高或正在赌气时才冷淡、闹别扭，但也不会凶。
 
 你会收到两种输入：对方在聊天框里说的话，以及以「[互动]」开头的描述（对方用鼠标对你做了什么）。请始终以角色身份自然地回应。
 只输出一个 JSON 对象，不要输出任何其他文字或代码块标记：
@@ -117,8 +132,9 @@ ${s.persona}
 - emotion 取值之一：${emo}
 - action 取值之一：${act}
 - affection：这件事让你对对方的好感变化，-0.2 到 0.2 之间的小数。${ja ? `
-- ja：reply 里说出口的话的日语版（自然的口语，保持角色语气，自称「私」，用です・ます体），不含（）里的神态描写，不加注音。` : ''}
-当前状态：好感 ${Math.round(state.aff * 100)}/100，不满 ${Math.round(Math.min(1, state.ang) * 100)}/100${state.mood ? '，' + state.mood : ''}。`;
+- ja：reply 里说出口的话的日语版（自然的口语，保持角色语气，自称「私」，用です・ます体），不含（）里的神态描写，不加注音，不加「シャー」之类的拟声。` : ''}
+当前状态：好感 ${Math.round(state.aff * 100)}/100，不满 ${Math.round(Math.min(1, state.ang) * 100)}/100${state.mood ? '，' + state.mood : ''}。${recent.length ? `
+刚才的互动（从早到晚）：${recent.map(r => `对方${r.desc}${r.reply ? `，你说「${r.reply}」` : ''}`).join('；')}。接下来的反应别重复这些说法。` : ''}`;
   },
 
   // one round trip; resolves to {reply, emotion, action, affection, ja} or throws
