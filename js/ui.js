@@ -35,10 +35,16 @@ const Chat = {
     petSide(); resize();
   },
   toggle() { this.open($('#chat').classList.contains('hidden')); },
-  add(who, text, save = true) {
+  // ja: the Japanese she said it in (kept with the message, so a replay finds the same audio in the cache)
+  add(who, text, save = true, ja = '') {
     const el = document.createElement('div'); el.className = 'msg ' + who; el.textContent = text;
+    if (who === 'bot') {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'replay'; b.title = '再听一遍';
+      b.setAttribute('aria-label', '再听一遍'); b.onclick = () => sayAgain({ text, ja, kind: 'chat' });
+      el.append(b);
+    }
     $('#msgs').append(el); this.scroll();
-    if (save && who !== 'sys') { this.log.push({ who, text }); this.log = this.log.slice(-60); try { localStorage.setItem('l2d.chat', JSON.stringify(this.log)); } catch (_) {} }
+    if (save && who !== 'sys') { this.log.push(ja ? { who, text, ja } : { who, text }); this.log = this.log.slice(-60); try { localStorage.setItem('l2d.chat', JSON.stringify(this.log)); } catch (_) {} }
     return el;
   },
   // a sticker beside a short note, for the greeting and for errors (never saved); link: [text, onclick]
@@ -60,7 +66,7 @@ const Chat = {
   status(text, busy) { const s = $('#chatStatus'); s.textContent = text; s.classList.toggle('busy', !!busy); },
   restore() {
     try { this.log = JSON.parse(localStorage.getItem('l2d.chat') || '[]'); } catch (_) { this.log = []; }
-    for (const m of this.log) this.add(m.who, m.text, false);
+    for (const m of this.log) this.add(m.who, m.text, false, m.ja || '');
     // the model gets the recent conversation back as context
     AI.history = this.log.slice(-16).map(m => ({ role: m.who === 'user' ? 'user' : 'assistant', content: m.who === 'user' ? m.text : JSON.stringify({ reply: m.text }) }));
     if (!this.log.length) this.hello();
@@ -73,14 +79,14 @@ const Chat = {
     text = text.trim(); if (!text) return;
     touch(); this.add('user', text);
     S.look = { x: PET ? 0 : -0.35, y: 0.5, until: S.t + 2 };
-    if (!Store.data.aiChat || !AI.ready()) { const r = localReply(text); setTimeout(() => { say(r.reply, r.emotion, null, { kind: 'chat', ja: r.ja }); this.add('bot', r.reply); }, 350); return; }
+    if (!Store.data.aiChat || !AI.ready()) { const r = localReply(text); setTimeout(() => { say(r.reply, r.emotion, null, { kind: 'chat', ja: r.ja }); this.add('bot', r.reply, true, r.ja || ''); }, 350); return; }
     const id = ++AI.seq; AI.lastAt = S.t;
     setFace('curious', 30); twitchEars(); think(); this.status('正在输入…', true); this.typing(true); $('#chatForm button').disabled = true;
     try {
       const o = await AI.ask(text, aiState(), { remember: true, timeout: 45000 });
       // with a voice the reply waits (a little) for its audio, so words and voice start together
       if (id === AI.seq) await Voice.prepare(o.reply, { ja: o.ja, kind: 'chat' }, 10000);
-      this.typing(false); this.add('bot', o.reply);
+      this.typing(false); this.add('bot', o.reply, true, o.ja || '');
       if (id === AI.seq) applyAI(o, 'smile', null, true); else please(Math.max(0, o.affection) * 0.5);
     } catch (e) {
       this.typing(false); this.card('pout', 'AI 请求失败：' + e.message);
@@ -168,7 +174,7 @@ const Settings = {
     if (DESKTOP && this.auto && $('#sAutoStart').checked !== this.auto.on) await window.petAPI.autoStart($('#sAutoStart').checked);
     // switching to the local voice (or changing its Python / device) loads the model right away
     if (Voice.engine() === 'chieri' && (was !== 'chieri' || chieri !== JSON.stringify(Store.data.tts.chieri))) window.petAPI.chieriStart({ restart: was === 'chieri' });
-    this.close(); petSide(); toast('设置已保存', 2600, 'happy');
+    Voice.syncUI(); this.close(); petSide(); toast('设置已保存', 2600, 'happy');
   },
   async test() {
     const out = $('#sTestOut'), prev = Store.data;

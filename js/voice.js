@@ -99,6 +99,7 @@ const Voice = {
         if (s.state === 'error') toast('本地语音：' + s.msg, 5000, 'pout');
       }
     });
+    this.syncUI();
     // the local model takes a while to load: start it now rather than on her first line
     if (this.engine() === 'chieri' && this.caps.envReady) window.petAPI.chieriStart({});
   },
@@ -124,6 +125,23 @@ const Voice = {
     p.then(buf => { if (buf && id === this.seq && performance.now() - t0 < wait) this.play(buf); });
     return true;
   },
+  // a line that could be said again (sayAgain in app.js): a voice is set and there are words to say
+  sayable(text, ja) {
+    if (this.engine() === 'off') return false;
+    const key = String(text || '').trim();
+    if (typeof ja === 'string' && ja.trim()) return !!this.spoken(ja);
+    return key in VOICE_JA ? !!this.spoken(VOICE_JA[key]) : !!this.spoken(text);
+  },
+  // say a line again when asked to, even with reading aloud turned off for its kind; cuts what is playing
+  replay(text, opt = {}) {
+    if (this.engine() === 'off') return false;
+    const id = ++this.seq;
+    this.stop();
+    this.make(text, opt).then(buf => { if (buf && id === this.seq) this.play(buf); }, e => this.fail(e));
+    return true;
+  },
+  // <html class="voice-on"> while a voice is set: shows the replay buttons in the chat
+  syncUI() { document.documentElement.classList.toggle('voice-on', this.engine() !== 'off'); },
   // start making the audio of a line about to be said, so text and voice can appear together;
   // resolves when it is ready or after `timeout` ms, whichever comes first
   prepare(text, opt = {}, timeout = 8000) {

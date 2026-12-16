@@ -111,6 +111,8 @@ All engines except the Chieri voice work in any language: by default they read t
 
 Local synthesis is slower than online services: one or two seconds per line with a GPU, much slower on CPU only. The fixed lines (reactions like head pats and ear pulls) are made in the background once the model has loaded and she is idle (a few minutes the first time, with a notice when done; it pauses while she talks or waits for an AI reply), so those reactions then speak immediately. "预生成固定台词" (pre-generate fixed lines) does the same on demand. AI replies are different every time and can only be made on the spot, but sentence by sentence: she starts speaking as soon as the first sentence is ready and the rest are made while she talks. The text waits up to 10 seconds for the audio (6 seconds for touch reactions), then appears anyway.
 
+To hear a line again, click the small speaker at the end of her message in the chat, or click the speech bubble above her while it is still there. Lines she has said are in the cache, so it plays at once.
+
 Generated audio is stored in `tts-cache` in your user folder, shared by all engines. Fixed lines are kept; anything else goes after 30 days unused, and beyond about 400 MB the least recently used goes first. Audio made with a model that is no longer installed is deleted right away. Updating the app keeps the cache.
 
 **After changing the model or updating**:
